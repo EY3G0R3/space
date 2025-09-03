@@ -17,6 +17,11 @@ class Ship:
         # Cache last facing angle so stationary ships keep orientation
         self._angle = random.uniform(0, math.tau)
         self.change_direction()
+        # Machine gun state
+        self._mg_bullets_left = 0
+        self._mg_cooldown = 0
+        self._mg_rate = 3  # frames between shots
+        self._mg_target = None
 
     def change_direction(self):
         self.vx = random.randint(-5, 5)
@@ -118,7 +123,15 @@ class Ship:
         elif distance < 650:  # slightly longer than laser
             self.shoot_freezing_ray(target)
         elif distance < 1000:
-            self.shoot_machinegun(target)
+            # Start a short MG burst if not already firing
+            if self._mg_bullets_left <= 0:
+                self._mg_target = target
+                self._mg_bullets_left = 10  # length of the burst
+                self._mg_cooldown = 0  # fire immediately
+                # Immediate first shot for responsiveness
+                self.shoot_machinegun(target)
+                self._mg_bullets_left -= 1
+                self._mg_cooldown = self._mg_rate
         elif distance < 2000:
             self.shoot_gliding_bombs(target)
         else:
@@ -136,18 +149,22 @@ class Ship:
             target.freeze(200)  # ~2 seconds at 100 FPS
 
     def shoot_machinegun(self, target):
-        distance_x = target.x - self.x
-        distance_y = target.y - self.y
+        # Single fast tracer, small random spread
+        dx = target.x - self.x
+        dy = target.y - self.y
+        mag = math.hypot(dx, dy)
+        if mag == 0:
+            return
 
-        vx = distance_x / 500
-        vy = distance_y / 500
-
-        color = self.color
-
-        for i in range(0, 8):
-            bullet = Bullet(self, color, self.x, self.y, vx, vy)
-            bullet.move()
-            state.bullets.append(bullet)
+        speed = 16.0
+        base_angle = math.atan2(dy, dx)
+        ang = base_angle + random.uniform(-0.03, 0.03)
+        vx = math.cos(ang) * speed
+        vy = math.sin(ang) * speed
+        bullet = Bullet(self, self.color, self.x, self.y, vx, vy, kind="machine_gun")
+        bullet.radius = 2
+        bullet.move()
+        state.bullets.append(bullet)
 
     def shoot_gliding_bombs(self, target):
         distance_x = target.x - self.x
@@ -236,6 +253,17 @@ class Ship:
             self.change_direction()
 
         self.move()
+
+        # Continue machine gun bursts over time
+        if self._mg_bullets_left > 0:
+            if self._mg_cooldown > 0:
+                self._mg_cooldown -= 1
+            else:
+                # Validate target still exists
+                if self._mg_target in state.ships:
+                    self.shoot_machinegun(self._mg_target)
+                self._mg_bullets_left -= 1
+                self._mg_cooldown = self._mg_rate
 
         if utils.percentage_chance(2):
             target = self.choose_random_target()

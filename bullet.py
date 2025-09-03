@@ -78,6 +78,20 @@ class Bullet:
             # Exhaust flame flicker
             flame_color = random.choice(["orange", "yellow", "red"]) if (self.vx or self.vy) else "gray"
             pygame.draw.circle(state.screen, flame_color, tail_pos, max(2, int(size * 0.4)))
+        elif self.kind == "machine_gun":
+            # High-visibility tracer: short bright streak along velocity direction
+            if self.vx != 0 or self.vy != 0:
+                self._angle = math.atan2(self.vy, self.vx)
+            ux = math.cos(self._angle)
+            uy = math.sin(self._angle)
+            length = 10
+            tail_x = int(self.x - ux * length)
+            tail_y = int(self.y - uy * length)
+            head = (int(self.x), int(self.y))
+            tail = (tail_x, tail_y)
+            # Outer white for pop, inner colored core
+            pygame.draw.line(state.screen, (255, 255, 255), tail, head, 2)
+            pygame.draw.line(state.screen, self.color, tail, head, 1)
         elif self.kind == "glide_bomb":
             # Short, chunky bomb with fins and a colored stripe; oriented to velocity
             if self.vx != 0 or self.vy != 0:
